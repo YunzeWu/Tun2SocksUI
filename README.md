@@ -28,7 +28,9 @@
 | `tun2socks-windows-amd64.exe` | **必需** | `tun2socks` 主程序（可在「设置」页修改文件名），用于创建虚拟网卡并转发流量 |
 | `wintun.dll` | **必需** | Wintun 虚拟网卡驱动动态库，必须与 `tun2socks` 放在同一目录中 |
 
-### 2. 脚本文件说明
+### 2. 脚本文件说明（已提供在 [`scripts/`](scripts/) 目录中）
+
+将 `scripts/` 中的脚本复制到你的工作目录（与 `tun2socks-windows-amd64.exe`、`wintun.dll` 同级）即可使用；默认网关/DNS 为 `192.168.1.1`，可在软件「设置」页修改并同步。
 
 | 文件名 | 是否必需 | 说明 |
 | --- | --- | --- |
