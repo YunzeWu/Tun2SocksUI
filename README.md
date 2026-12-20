@@ -55,3 +55,7 @@ dotnet publish Tun2SocksUI.csproj -c Release -p:Platform=x64 -r win-x64 -p:Publi
 ## 配置文件
 
 用户配置保存在 `%LocalAppData%\Tun2SocksUI\settings.json`。
+
+
+
+Made with Google Antigravity
