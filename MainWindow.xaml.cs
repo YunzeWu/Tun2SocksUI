@@ -18,8 +18,10 @@ public sealed partial class MainWindow : Window
 
     private AppSettings _settings;
     private readonly DispatcherTimer _timer;
+    private readonly TrayIconService _trayIcon;
     private bool _isRefreshing;
     private bool _initialRefreshStarted;
+    private bool _isExiting;
     private string _lastRenderedLog = string.Empty;
     private string _cachedTaskState = "Unknown";
     private DateTime _lastTaskCheck = DateTime.MinValue;
@@ -73,6 +75,29 @@ public sealed partial class MainWindow : Window
         PopulateSettingsForm();
         ShowPage(isSettings: false);
 
+        // 初始化系统托盘图标（关闭窗口时可隐藏到托盘）
+        var hwnd = WindowNative.GetWindowHandle(this);
+        _trayIcon = new TrayIconService(hwnd, iconPath, "Tun2Socks 控制台");
+        _trayIcon.ShowRequested += () => DispatcherQueue.TryEnqueue(ShowFromTray);
+        _trayIcon.StartTunRequested += () => DispatcherQueue.TryEnqueue(() => StartButton_Click(this, new RoutedEventArgs()));
+        _trayIcon.StopTunRequested += () => DispatcherQueue.TryEnqueue(() => StopButton_Click(this, new RoutedEventArgs()));
+        _trayIcon.ExitRequested += () => DispatcherQueue.TryEnqueue(ExitApplication);
+
+        AppWindow.Closing += (_, args) =>
+        {
+            if (!_isExiting && _settings.MinimizeToTrayOnClose)
+            {
+                args.Cancel = true;
+                AppWindow.Hide();
+            }
+            else
+            {
+                _timer.Stop();
+                _trayIcon.Dispose();
+                App.CleanupSingleInstance();
+            }
+        };
+
         // 先让窗口立即显示出来，再在后台异步执行首次状态检测，避免阻塞首帧
         Activated += (_, _) =>
         {
@@ -124,6 +149,12 @@ public sealed partial class MainWindow : Window
         SetRouterGwBox.Text = _settings.RouterGateway;
         SetDnsBox.Text = _settings.DnsServer;
         SetMaxWaitBox.Value = _settings.MaxWaitSeconds;
+        SetAutoStopSysProxySwitch.IsOn = _settings.AutoStopOnSysProxyOff;
+        SetMatchProxyServerSwitch.IsOn = _settings.MatchProxyServer;
+        SetAutoStopProxyDownSwitch.IsOn = _settings.AutoStopOnProxyDown;
+        SetAutoResumeDaemonSwitch.IsOn = _settings.AutoResumeDaemon;
+        SetAutoDetectIfaceSwitch.IsOn = _settings.AutoDetectPhysicalIface;
+        SetSysProxyGraceBox.Value = _settings.SysProxyOffGraceSeconds;
 
         SetNetLogFileBox.Text = _settings.NetLogFile;
         SetSysLogFileBox.Text = _settings.SysLogFile;
@@ -132,6 +163,7 @@ public sealed partial class MainWindow : Window
         SetFontSizeBox.Value = _settings.LogFontSize;
         SetAutoRefreshSwitch.IsOn = _settings.AutoRefreshEnabled;
         SetWordWrapSwitch.IsOn = _settings.LogWordWrap;
+        SetMinToTraySwitch.IsOn = _settings.MinimizeToTrayOnClose;
 
         SettingsStatusText.Text = $"配置文件：{AppSettings.SettingsFilePath}";
     }
@@ -150,6 +182,12 @@ public sealed partial class MainWindow : Window
         _settings.RouterGateway = SetRouterGwBox.Text.Trim();
         _settings.DnsServer = SetDnsBox.Text.Trim();
         _settings.MaxWaitSeconds = ToSafeInt(SetMaxWaitBox.Value, 180);
+        _settings.AutoStopOnSysProxyOff = SetAutoStopSysProxySwitch.IsOn;
+        _settings.MatchProxyServer = SetMatchProxyServerSwitch.IsOn;
+        _settings.AutoStopOnProxyDown = SetAutoStopProxyDownSwitch.IsOn;
+        _settings.AutoResumeDaemon = SetAutoResumeDaemonSwitch.IsOn;
+        _settings.AutoDetectPhysicalIface = SetAutoDetectIfaceSwitch.IsOn;
+        _settings.SysProxyOffGraceSeconds = ToSafeInt(SetSysProxyGraceBox.Value, 5);
 
         _settings.NetLogFile = SetNetLogFileBox.Text.Trim();
         _settings.SysLogFile = SetSysLogFileBox.Text.Trim();
@@ -158,6 +196,7 @@ public sealed partial class MainWindow : Window
         _settings.LogFontSize = ToSafeInt(SetFontSizeBox.Value, 12);
         _settings.AutoRefreshEnabled = SetAutoRefreshSwitch.IsOn;
         _settings.LogWordWrap = SetWordWrapSwitch.IsOn;
+        _settings.MinimizeToTrayOnClose = SetMinToTraySwitch.IsOn;
         _settings.Normalize();
     }
 
@@ -205,11 +244,12 @@ public sealed partial class MainWindow : Window
             var procName = _settings.ResolveExeProcessName();
             var proxyHost = _settings.ProxyHost;
             var proxyPort = _settings.ProxyPort;
+            var matchServer = _settings.MatchProxyServer;
             var maxLines = _settings.MaxNetLogLines;
             var shouldCheckTask = forceTaskCheck || (DateTime.UtcNow - _lastTaskCheck).TotalSeconds >= 20;
             var cachedTask = _cachedTaskState;
 
-            var (tunRunning, tunPid, proxyReady, taskState, logContent) = await Task.Run(() =>
+            var (tunRunning, tunPid, proxyReady, sysProxyOn, taskState, logContent) = await Task.Run(() =>
             {
                 var procs = Process.GetProcessesByName(procName);
                 if (procs.Length == 0 && !procName.Equals("tun2socks-windows-amd64", StringComparison.OrdinalIgnoreCase))
@@ -224,10 +264,11 @@ public sealed partial class MainWindow : Window
                 int pid = running ? procs[0].Id : 0;
 
                 bool portOk = CheckTcpPort(proxyHost, proxyPort, 250);
+                bool sysProxy = IsSystemProxyEnabled(proxyHost, proxyPort, matchServer);
                 string tState = shouldCheckTask ? QueryScheduledTaskState() : cachedTask;
                 string logText = ReadLastLines(logPath, maxLines);
 
-                return (running, pid, portOk, tState, logText);
+                return (running, pid, portOk, sysProxy, tState, logText);
             });
 
             if (shouldCheckTask)
@@ -240,22 +281,29 @@ public sealed partial class MainWindow : Window
             {
                 TunDot.Fill = GreenBrush;
                 TunStatusText.Text = $"运行中 (PID {tunPid})";
+                _trayIcon.UpdateTooltip($"Tun2Socks 控制台 - 运行中 (PID {tunPid})");
             }
             else
             {
                 TunDot.Fill = RedBrush;
                 TunStatusText.Text = "已停止";
+                _trayIcon.UpdateTooltip("Tun2Socks 控制台 - 已停止");
             }
 
-            if (proxyReady)
+            if (proxyReady && sysProxyOn)
             {
                 ProxyDot.Fill = GreenBrush;
-                ProxyStatusText.Text = "可连通";
+                ProxyStatusText.Text = "已开启";
+            }
+            else if (proxyReady)
+            {
+                ProxyDot.Fill = AmberBrush;
+                ProxyStatusText.Text = "端口通 · 系统代理关";
             }
             else
             {
                 ProxyDot.Fill = RedBrush;
-                ProxyStatusText.Text = "未就绪";
+                ProxyStatusText.Text = sysProxyOn ? "端口未就绪" : "已关闭";
             }
 
             switch (taskState)
@@ -300,6 +348,67 @@ public sealed partial class MainWindow : Window
         finally
         {
             _isRefreshing = false;
+        }
+    }
+
+    public void ShowFromTray()
+    {
+        AppWindow.Show();
+        var hwnd = WindowNative.GetWindowHandle(this);
+        if (IsIconic(hwnd))
+        {
+            ShowWindow(hwnd, SW_RESTORE);
+        }
+        SetForegroundWindow(hwnd);
+        Activate();
+    }
+
+    private void ExitApplication()
+    {
+        _isExiting = true;
+        _timer.Stop();
+        _trayIcon.Dispose();
+        App.CleanupSingleInstance();
+        Close();
+    }
+
+    private const int SW_RESTORE = 9;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hWnd);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    private static bool IsSystemProxyEnabled(string proxyHost, int proxyPort, bool matchProxyServer)
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
+                @"Software\Microsoft\Windows\CurrentVersion\Internet Settings", writable: false);
+            var val = key?.GetValue("ProxyEnable");
+            if (val is not int intVal || intVal != 1)
+            {
+                return false;
+            }
+            if (matchProxyServer)
+            {
+                var server = key?.GetValue("ProxyServer") as string;
+                var expected = $"{proxyHost}:{proxyPort}";
+                if (string.IsNullOrWhiteSpace(server) ||
+                    !server.Contains(expected, StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+        catch
+        {
+            return false;
         }
     }
 

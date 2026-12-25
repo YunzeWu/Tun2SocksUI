@@ -332,6 +332,53 @@
                                             <TextBox x:Name="SetDnsBox" Grid.Column="1" Header="DNS 服务器 IP" PlaceholderText="192.168.1.1" />
                                             <NumberBox x:Name="SetMaxWaitBox" Grid.Column="2" Header="开机等待超时 (秒)" Minimum="5" Maximum="600" SpinButtonPlacementMode="Compact" />
                                         </Grid>
+
+                                        <Grid ColumnSpacing="16" Margin="0,2,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="180" />
+                                            </Grid.ColumnDefinitions>
+                                            <ToggleSwitch x:Name="SetAutoStopSysProxySwitch"
+                                                          Grid.Column="0"
+                                                          Header="系统代理关闭时自动关闭 TUN"
+                                                          OnContent="开启"
+                                                          OffContent="关闭" />
+                                            <ToggleSwitch x:Name="SetMatchProxyServerSwitch"
+                                                          Grid.Column="1"
+                                                          Header="同时校验代理地址与端口匹配"
+                                                          OnContent="开启"
+                                                          OffContent="关闭" />
+                                            <NumberBox x:Name="SetSysProxyGraceBox"
+                                                       Grid.Column="2"
+                                                       Header="异常防抖等待 (秒)"
+                                                       Minimum="1"
+                                                       Maximum="60"
+                                                       SpinButtonPlacementMode="Compact" />
+                                        </Grid>
+
+                                        <Grid ColumnSpacing="16" Margin="0,2,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <ToggleSwitch x:Name="SetAutoStopProxyDownSwitch"
+                                                          Grid.Column="0"
+                                                          Header="端口掉线/崩溃时自动停 TUN"
+                                                          OnContent="开启"
+                                                          OffContent="关闭" />
+                                            <ToggleSwitch x:Name="SetAutoResumeDaemonSwitch"
+                                                          Grid.Column="1"
+                                                          Header="代理恢复后自动重连 (守护)"
+                                                          OnContent="开启"
+                                                          OffContent="关闭" />
+                                            <ToggleSwitch x:Name="SetAutoDetectIfaceSwitch"
+                                                          Grid.Column="2"
+                                                          Header="网卡不可用时自动识别"
+                                                          OnContent="开启"
+                                                          OffContent="关闭" />
+                                        </Grid>
                                     </StackPanel>
                                 </Border>
 
@@ -367,6 +414,7 @@
                                         <StackPanel Orientation="Horizontal" Spacing="24" Margin="0,2,0,0">
                                             <ToggleSwitch x:Name="SetAutoRefreshSwitch" Header="默认开启自动刷新" OnContent="开" OffContent="关" />
                                             <ToggleSwitch x:Name="SetWordWrapSwitch" Header="日志自动换行" OnContent="开" OffContent="关" />
+                                            <ToggleSwitch x:Name="SetMinToTraySwitch" Header="关闭窗口时最小化到托盘" OnContent="开" OffContent="关" />
                                         </StackPanel>
                                     </StackPanel>
                                 </Border>

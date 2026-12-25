@@ -20,6 +20,13 @@ public sealed class AppSettings
     public string RouterGateway { get; set; } = "192.168.1.1";
     public string DnsServer { get; set; } = "192.168.1.1";
     public int MaxWaitSeconds { get; set; } = 180;
+    public bool AutoStopOnSysProxyOff { get; set; } = true;
+    public bool MatchProxyServer { get; set; } = true;
+    public bool AutoStopOnProxyDown { get; set; } = true;
+    public bool AutoResumeDaemon { get; set; } = true;
+    public bool AutoDetectPhysicalIface { get; set; } = true;
+    public int SysProxyOffGraceSeconds { get; set; } = 5;
+    public bool MinimizeToTrayOnClose { get; set; } = true;
 
     // 日志设置
     public string NetLogFile { get; set; } = "tun_net.log";
@@ -101,6 +108,7 @@ public sealed class AppSettings
         if (string.IsNullOrWhiteSpace(RouterGateway)) RouterGateway = "192.168.1.1";
         if (string.IsNullOrWhiteSpace(DnsServer)) DnsServer = "192.168.1.1";
         MaxWaitSeconds = Math.Clamp(MaxWaitSeconds, 5, 600);
+        SysProxyOffGraceSeconds = Math.Clamp(SysProxyOffGraceSeconds, 1, 60);
 
         if (string.IsNullOrWhiteSpace(NetLogFile)) NetLogFile = "tun_net.log";
         if (string.IsNullOrWhiteSpace(SysLogFile)) SysLogFile = "tun.log";
@@ -143,6 +151,12 @@ public sealed class AppSettings
                 content = ReplacePsStringVar(content, "RouterGW", RouterGateway);
                 content = ReplacePsStringVar(content, "LocalDNS", DnsServer);
                 content = ReplacePsIntVar(content, "MaxWaitSeconds", MaxWaitSeconds);
+                content = ReplacePsBoolVar(content, "AutoStopOnSysProxyOff", AutoStopOnSysProxyOff);
+                content = ReplacePsBoolVar(content, "MatchProxyServer", MatchProxyServer);
+                content = ReplacePsBoolVar(content, "AutoStopOnProxyDown", AutoStopOnProxyDown);
+                content = ReplacePsBoolVar(content, "AutoResumeDaemon", AutoResumeDaemon);
+                content = ReplacePsBoolVar(content, "AutoDetectPhysicalIface", AutoDetectPhysicalIface);
+                content = ReplacePsIntVar(content, "SysProxyOffGraceSeconds", SysProxyOffGraceSeconds);
                 content = ReplacePsIntVar(content, "MaxNetLogLines", MaxNetLogLines);
                 content = ReplacePsStringVar(content, "TunName", TunInterfaceName);
                 content = ReplacePsStringVar(content, "TunIP", TunIp);
@@ -175,6 +189,7 @@ public sealed class AppSettings
                 content = ReplacePsStringVar(content, "PhyIface", PhysicalInterface);
                 content = ReplacePsStringVar(content, "RouterGW", RouterGateway);
                 content = ReplacePsStringVar(content, "TunName", TunInterfaceName);
+                content = ReplacePsStringVar(content, "TunIP", TunIp);
                 content = ReplaceLogFileAssign(content, "LogFile", SysLogFile);
                 File.WriteAllText(stopScript, content, utf8Bom);
                 updated.Add("stop_tun.ps1");
@@ -204,6 +219,13 @@ public sealed class AppSettings
     {
         var pattern = $@"(?m)^(\${Regex.Escape(varName)}\s*=\s*)\d+";
         return Regex.Replace(content, pattern, m => $"{m.Groups[1].Value}{value}");
+    }
+
+    private static string ReplacePsBoolVar(string content, string varName, bool value)
+    {
+        var pattern = $@"(?m)^(\${Regex.Escape(varName)}\s*=\s*)\$(?:true|false)";
+        var literal = value ? "$true" : "$false";
+        return Regex.Replace(content, pattern, m => $"{m.Groups[1].Value}{literal}", RegexOptions.IgnoreCase);
     }
 
     private static string ReplaceLogFileAssign(string content, string varName, string fileOrPath)
