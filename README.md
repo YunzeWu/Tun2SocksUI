@@ -48,7 +48,7 @@
 | 文件名 | 是否必需 | 说明 |
 | --- | --- | --- |
 | [`tun2socks-windows-amd64.exe`](https://github.com/xjasonlyu/tun2socks/releases) | **必需** | `tun2socks` 主程序（可在「设置」页修改文件名），用于创建虚拟网卡并转发流量 |
-| [`wintun.dll`](https://github.com/WireGuard/wintun) | **必需** | Wintun 虚拟网卡驱动动态库，必须与 `tun2socks` 放在同一目录中 |
+| [`wintun.dll`](https://github.com/WireGuard/wintun) | **必需** | Wintun 虚拟网卡驱动动态库（GitHub 为官方镜像；预编译包请从 [wintun.net](https://www.wintun.net/) 获取），必须与 `tun2socks` 放在同一目录中 |
 
 #### 2. 配套脚本（已提供在 [`scripts/`](scripts/) 目录中）
 
@@ -125,7 +125,7 @@ This project does **not** bundle third-party binaries or drivers. Place the foll
 | File | Required | Description |
 | --- | --- | --- |
 | [`tun2socks-windows-amd64.exe`](https://github.com/xjasonlyu/tun2socks/releases) | **Required** | `tun2socks` binary (filename customizable in Settings) |
-| [`wintun.dll`](https://github.com/WireGuard/wintun) | **Required** | Wintun virtual adapter driver library (must reside in the same directory) |
+| [`wintun.dll`](https://github.com/WireGuard/wintun) | **Required** | Wintun virtual adapter driver library (GitHub is the official mirror; grab prebuilt binaries from [wintun.net](https://www.wintun.net/)). Must reside in the same directory |
 
 #### 2. Helper Scripts (included in [`scripts/`](scripts/))
 
