@@ -62,6 +62,21 @@
 | `install_autostart.ps1` | **可选** | 仅在使用「开启开机自启」按钮时需要，用于注册 `Tun2SocksAutoStart` 计划任务 |
 | `uninstall_autostart.ps1` | **可选** | 仅在使用「取消开机自启」按钮时需要，用于移除 `Tun2SocksAutoStart` 计划任务 |
 
+### 使用方法
+
+1. **准备文件**：将 `tun2socks-windows-amd64.exe`、`wintun.dll` 和 `scripts/` 中的脚本放到同一工作目录（默认 `文档\tun2socks`）。
+2. **启动并配置**：运行 `Tun2SocksUI.exe`，在左侧「设置」页填写工作目录、Clash 代理地址/端口、物理网卡名、路由器网关和 DNS，点击「保存并同步到脚本」。
+3. **开启开机托盘自启（推荐）**：点击控制台的「开启开机自启」（或右键运行 `install_autostart.ps1`），在 UAC 弹窗点「是」。脚本会自动注册 `Tun2SocksUIAutoStart` 计划任务（并移除旧版 `Tun2SocksAutoStart`），下次登录时自动静默启动到系统托盘并拉起后台 TUN（无窗口、无 UAC 弹窗）。
+4. **日常操作**：
+   - **关闭窗口**：默认隐藏到右下角系统托盘，不会退出程序或关闭 TUN。
+   - **托盘图标**：左键/双击恢复主窗口；右键可显示窗口、启动/停止 TUN 或彻底退出程序。
+   - **重复启动**：再次双击 `Tun2SocksUI.exe` 会直接唤醒已有窗口，不会产生重复进程或双托盘图标。
+   - **停止 TUN**：点击「停止 TUN」或运行 `stop_tun.ps1`（会发送 `tun.stop` 信号让守护脚本安全退出并恢复路由）。
+   - **取消自启**：点击「取消开机自启」或运行 `uninstall_autostart.ps1`。
+5. **命令行参数**：
+   - `--tray`（或 `--silent` / `--background`）：启动时直接隐藏到系统托盘，不显示桌面窗口。
+   - `--autostart-tun`：启动时自动在后台拉起 `start_tun_hidden.ps1`。
+
 ### 编译与发布
 
 ```powershell
@@ -123,6 +138,21 @@ Copy the files from `scripts/` into your working directory alongside `tun2socks-
 | `launch_hidden.vbs` | **Required for autostart (Recommended)** | Flash-free hidden launcher invoked by Windows Task Scheduler |
 | `install_autostart.ps1` | **Optional** | Needed only for the "Enable Autostart" button (registers `Tun2SocksAutoStart` task) |
 | `uninstall_autostart.ps1` | **Optional** | Needed only for the "Disable Autostart" button (removes `Tun2SocksAutoStart` task) |
+
+### Usage
+
+1. **Prepare files**: Put `tun2socks-windows-amd64.exe`, `wintun.dll`, and the scripts from `scripts/` into the same working directory (default: `Documents\tun2socks`).
+2. **Configure**: Launch `Tun2SocksUI.exe`, open **Settings**, set your working directory, Clash proxy host/port, physical adapter name, router gateway, and DNS, then click **Save & Sync to Scripts**.
+3. **Enable silent tray autostart (recommended)**: Click **Enable Autostart** (or run `install_autostart.ps1`) and approve the UAC prompt. It registers `Tun2SocksUIAutoStart` (and cleans up the legacy `Tun2SocksAutoStart` task) so `Tun2SocksUI` launches directly into the system tray at logon and starts TUN silently in the background with no window and no UAC prompt.
+4. **Daily use**:
+   - **Closing the window**: Hides to the system tray by default without stopping TUN.
+   - **Tray icon**: Left-click/double-click restores the window; right-click opens Show / Start TUN / Stop TUN / Exit.
+   - **Single instance**: Launching `Tun2SocksUI.exe` again brings the existing window to the front instead of creating duplicate processes or tray icons.
+   - **Stopping TUN**: Click **Stop TUN** or run `stop_tun.ps1` (writes the `tun.stop` signal so the daemon exits cleanly and restores routes).
+   - **Removing autostart**: Click **Disable Autostart** or run `uninstall_autostart.ps1`.
+5. **Command-line flags**:
+   - `--tray` (or `--silent` / `--background`): Start directly hidden in the system tray.
+   - `--autostart-tun`: Automatically start `start_tun_hidden.ps1` in the background on launch.
 
 ### Build & Publish
 

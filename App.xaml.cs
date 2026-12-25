@@ -12,19 +12,33 @@ public partial class App : Application
     private static CancellationTokenSource? _listenCts;
     private MainWindow? _window;
 
+    public static bool StartInTray { get; private set; }
+    public static bool AutoStartTunOnLaunch { get; private set; }
+
     public App()
     {
+        var cmdArgs = Environment.GetCommandLineArgs();
+        StartInTray = cmdArgs.Any(a =>
+            a.Equals("--tray", StringComparison.OrdinalIgnoreCase) ||
+            a.Equals("--silent", StringComparison.OrdinalIgnoreCase) ||
+            a.Equals("--background", StringComparison.OrdinalIgnoreCase));
+        AutoStartTunOnLaunch = cmdArgs.Any(a =>
+            a.Equals("--autostart-tun", StringComparison.OrdinalIgnoreCase));
+
         _singleInstanceMutex = new Mutex(initiallyOwned: true, MutexName, out bool isFirstInstance);
         if (!isFirstInstance)
         {
-            // 通知已在后台（或托盘）运行的实例恢复显示主窗口，然后直接退出
-            try
+            // 如果不是静默托盘自启，唤醒已有的主窗口
+            if (!StartInTray)
             {
-                using var existingEvent = EventWaitHandle.OpenExisting(ActivateEventName);
-                existingEvent.Set();
-            }
-            catch
-            {
+                try
+                {
+                    using var existingEvent = EventWaitHandle.OpenExisting(ActivateEventName);
+                    existingEvent.Set();
+                }
+                catch
+                {
+                }
             }
 
             Environment.Exit(0);
@@ -37,8 +51,11 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        _window = new MainWindow();
-        _window.Activate();
+        _window = new MainWindow(startInTray: StartInTray, autoStartTun: AutoStartTunOnLaunch);
+        if (!StartInTray)
+        {
+            _window.Activate();
+        }
 
         if (_activateEvent is not null)
         {

@@ -14,7 +14,7 @@ namespace Tun2SocksUI;
 
 public sealed partial class MainWindow : Window
 {
-    private const string TaskName = "Tun2SocksAutoStart";
+    private const string TaskName = "Tun2SocksUIAutoStart";
 
     private AppSettings _settings;
     private readonly DispatcherTimer _timer;
@@ -31,7 +31,7 @@ public sealed partial class MainWindow : Window
     private static readonly SolidColorBrush AmberBrush = new(ColorHelper.FromArgb(255, 245, 158, 11));
     private static readonly SolidColorBrush GrayBrush = new(Colors.Gray);
 
-    public MainWindow()
+    public MainWindow(bool startInTray = false, bool autoStartTun = false)
     {
         InitializeComponent();
 
@@ -99,6 +99,25 @@ public sealed partial class MainWindow : Window
         };
 
         // 先让窗口立即显示出来，再在后台异步执行首次状态检测，避免阻塞首帧
+        if (startInTray)
+        {
+            AppWindow.Hide();
+            _initialRefreshStarted = true;
+            DispatcherQueue.TryEnqueue(async () =>
+            {
+                if (autoStartTun)
+                {
+                    StartTunHiddenDirect();
+                }
+                await RefreshAllAsync(forceTaskCheck: true);
+                _timer.Start();
+            });
+        }
+        else if (autoStartTun)
+        {
+            DispatcherQueue.TryEnqueue(StartTunHiddenDirect);
+        }
+
         Activated += (_, _) =>
         {
             if (!_initialRefreshStarted)
@@ -515,18 +534,21 @@ public sealed partial class MainWindow : Window
 
         try
         {
+            var isAdmin = IsRunningAsAdministrator();
+            var useDirect = isAdmin && hidden;
             var psi = new ProcessStartInfo
             {
                 FileName = "powershell.exe",
                 Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{fullPath}\"",
                 WorkingDirectory = _settings.WorkDir,
-                UseShellExecute = true
+                UseShellExecute = !useDirect,
+                CreateNoWindow = useDirect
             };
-            if (runAsAdmin)
+            if (!useDirect && runAsAdmin && !isAdmin)
             {
                 psi.Verb = "runas";
             }
-            if (hidden)
+            if (!useDirect && hidden)
             {
                 psi.WindowStyle = ProcessWindowStyle.Hidden;
             }
@@ -551,34 +573,59 @@ public sealed partial class MainWindow : Window
         ShowPage(isSettings: true);
     }
 
+    private static bool IsRunningAsAdministrator()
+    {
+        try
+        {
+            using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+            var principal = new System.Security.Principal.WindowsPrincipal(identity);
+            return principal.IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private void StartTunHiddenDirect()
+    {
+        var fullPath = Path.Combine(_settings.WorkDir, "start_tun_hidden.ps1");
+        if (!File.Exists(fullPath))
+        {
+            FooterHintText.Text = $"找不到脚本：{fullPath}";
+            return;
+        }
+
+        try
+        {
+            var isAdmin = IsRunningAsAdministrator();
+            var psi = new ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                Arguments = $"-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File \"{fullPath}\"",
+                WorkingDirectory = _settings.WorkDir,
+                UseShellExecute = !isAdmin,
+                CreateNoWindow = isAdmin
+            };
+            if (!isAdmin)
+            {
+                psi.Verb = "runas";
+                psi.WindowStyle = ProcessWindowStyle.Hidden;
+            }
+            Process.Start(psi);
+            FooterHintText.Text = isAdmin
+                ? "已在后台启动 TUN 守护脚本（免 UAC）。"
+                : "已请求管理员权限并在后台启动 TUN。";
+        }
+        catch (Exception ex)
+        {
+            FooterHintText.Text = $"启动 TUN 失败：{ex.Message}";
+        }
+    }
+
     private void StartButton_Click(object sender, RoutedEventArgs e)
     {
-        var vbsPath = Path.Combine(_settings.WorkDir, "launch_hidden.vbs");
-        if (File.Exists(vbsPath))
-        {
-            try
-            {
-                var taskState = _cachedTaskState is "Ready" or "Running"
-                    ? _cachedTaskState
-                    : QueryScheduledTaskState();
-                if (taskState is "Ready" or "Running")
-                {
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = "schtasks.exe",
-                        Arguments = $"/Run /TN \"{TaskName}\"",
-                        UseShellExecute = false,
-                        CreateNoWindow = true
-                    });
-                    FooterHintText.Text = "已通过计划任务在后台启动 TUN（免 UAC）。";
-                    return;
-                }
-            }
-            catch
-            {
-            }
-        }
-        RunPowerShellScript("start_tun_hidden.ps1", runAsAdmin: true, hidden: true);
+        StartTunHiddenDirect();
     }
 
     private void StopButton_Click(object sender, RoutedEventArgs e)
