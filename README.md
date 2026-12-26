@@ -18,6 +18,9 @@
 
 **Tun2SocksUI** 是一款基于 **WinUI 3 + .NET 10** 的轻量级 Windows 桌面管理工具，用于在后台静默管理 `tun2socks` 虚拟网卡（TUN 模式）与 Clash Verge 本地代理之间的流量转发、路由接管、开机自启、系统托盘控制与实时日志查看。
 
+> **为什么需要它？**  
+> 在局域网中**路由器自带本地 DNS**（如路由器 DNS 劫持/转发、OpenWrt/软路由、AdGuard Home 等）的环境下，直接开启代理客户端自带的 TUN 模式，很容易因 DNS 劫持、解析环路或路由冲突而导致**断网**。本工具通过独立的 `tun2socks` 虚拟网卡、可控的物理网卡/网关与 DNS 路由配置，以及代理掉线自动断 TUN 的防断网机制，从根本上解决这一场景下的断网问题。
+
 ### 核心功能
 
 - **原生 Windows 11 体验**：Mica 材质背景、融合式 48px 自定义标题栏、随系统主题色自动变色的单色图标。
@@ -94,6 +97,9 @@ dotnet publish Tun2SocksUI.csproj -c Release -p:Platform=x64 -r win-x64 -p:Publi
 ## English
 
 **Tun2SocksUI** is a lightweight **WinUI 3 + .NET 10** desktop controller for Windows 11 that silently manages `tun2socks` TUN mode alongside a local Clash Verge proxy—handling route takeover, auto-start at logon, system tray control, smart daemon protection, and rolling logs.
+
+> **Why does this exist?**  
+> On LANs where the **router runs a local DNS server** (e.g., DNS forwarding/hijacking, OpenWrt/soft routers, or AdGuard Home), enabling the built-in TUN mode in proxy clients often causes **complete internet loss** due to DNS hijacking, resolution loops, or routing conflicts. **Tun2SocksUI** solves this by isolating TUN routing through `tun2socks`, letting you explicitly configure the physical NIC, gateway, and DNS, and automatically tearing down TUN whenever the proxy goes offline.
 
 ### Key Features
 
